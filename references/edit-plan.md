@@ -48,7 +48,10 @@ working directory or absolute. Output must differ from every input path.
   final duration, fades, and mixes with the edit. Ducking uses sidechaincompress
   with the voice as key. Defaults: volume 0.15, duck false, threshold 0.03,
   ratio 8. The renderer loops music to cover the composition.
-- `audio` (optional): `{ "loudnorm": boolean, "target_lufs": number }`.
+- `audio` (optional): `{ "loudnorm": boolean, "target_lufs": number, "program_volume": number }`.
+  `program_volume` scales the original (segment) audio before voiceovers and music are
+  mixed: 1 keeps it, 0.3 lowers it under a narration, 0 mutes it (replace audio with a
+  voiceover).
   Loudness normalization defaults to -14 LUFS when enabled.
 
 `--dry-run` prints the command without rendering. `--print-graph` prints only
@@ -120,4 +123,18 @@ the filter_complex graph.
   "music": {"path": "media/music.wav", "volume": 0.18, "fade_in": 0.4, "fade_out": 0.8, "loop": true, "duck": false},
   "audio": {"loudnorm": true, "target_lufs": -14}
 }
+```
+
+### Voiceovers
+
+- `voiceovers` (optional): array of `{ "path": audio-path, "start": output-timeline-seconds,
+  "volume": number, "fade_in": seconds, "fade_out": seconds }`. Voiceover audio is delayed
+  and mixed with program audio. When `music.duck` is true, music ducks under both program
+  speech and voiceovers.
+
+Example:
+
+```json
+"voiceovers": [{"path": "edit/narration.wav", "start": 2.5, "volume": 1.0,
+                "fade_in": 0.1, "fade_out": 0.2}]
 ```

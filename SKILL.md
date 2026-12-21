@@ -4,11 +4,12 @@ description: >-
   Edit any video the user sends from a plain-language request, in Turkish or English, end to end
   with ffmpeg: cut, trim, remove silence and dead air, jump cuts, burned-in subtitles and
   word-by-word karaoke captions, reframe to 9:16 / 1:1 / 4:5 for TikTok, Reels and Shorts, zoom
-  punch-ins, text and logo overlays, background music with ducking, loudness normalization, speed
+  punch-ins, text and logo overlays, background music with ducking, AI voiceover / text-to-speech narration in Turkish and English
+  (Chatterbox, Kokoro, Piper, voice cloning), loudness normalization, speed
   changes, transitions, merging clips, color grading, GIFs, thumbnails and export presets. Use
   whenever the user gives a video file or path and asks to change it, for example "videoyu
   editle", "şu kısmı kes", "sessizlikleri at", "altyazı ekle", "reels yap", "dikey yap",
-  "müzik ekle", "hızlandır", "birleştir", "edit this video", "make it a short", "add captions".
+  "müzik ekle", "seslendirme ekle", "bu metni oku", "hızlandır", "birleştir", "edit this video", "make it a short", "add captions".
 ---
 
 # zapzup-edit
@@ -134,6 +135,8 @@ Reply in the user's language, short:
 | "yazı ekle", "başlık koy" / "add text", "title" | EDL `texts` (drawtext, textfile, safe zone) |
 | "logo / filigran ekle" / "watermark" | EDL `overlays` (corner, 10-15 % width, opacity 0.7-0.9) |
 | "müzik ekle" / "add music" | EDL `music` with `duck: true` under speech, volume 0.15-0.25 |
+| "seslendirme ekle", "bu metni oku", "yapay zeka sesi" / "voiceover", "narrate", "TTS" | `voiceover.py`, then EDL `voiceovers` (read `references/voiceover.md`) |
+| "sesimi klonla" / "clone my voice" | `voiceover.py --ref-audio` (Chatterbox), only the user's own voice or with consent |
 | "sesi düzelt", "ses seviyesi" / "normalize", "louder" | EDL `audio.loudnorm` or `extract_audio.py --normalize`; denoise recipe if noisy |
 | "hızlandır / yavaşlat" / "speed up", "slow motion" | segment `speed` (audio tempo kept in sync) |
 | "videoları birleştir" / "merge", "concat" | `concat.py` (normalizes size/fps/audio), `--xfade` for transitions |
@@ -171,6 +174,8 @@ Reply in the user's language, short:
 | `render_edl.py` | Render an EDL: segments, speed, transitions, zooms, texts, logos, subtitles, music ducking, loudnorm |
 | `concat.py` | Join differing clips, optional crossfades |
 | `extract_audio.py` | Audio out as wav/mp3/m4a/flac, range, mono, normalize |
+| `voiceover.py` | Text to speech: Chatterbox (Turkish, cloning), Kokoro (English, fast), Piper (fast drafts) |
+| `setup_tts.sh` | One-time install of the TTS backends into an isolated venv |
 | `snapshot.py` | Contact sheet of frames with timestamps, for visual checks |
 
 ## References
@@ -179,6 +184,7 @@ Reply in the user's language, short:
 - `references/ffmpeg-recipes.md`: tested commands by task, plus common pitfalls.
 - `references/captions.md`: transcription, Turkish tips, caption styles, burning.
 - `references/platforms.md`: TikTok, Reels, Shorts, YouTube, X, LinkedIn specs and safe zones.
+- `references/voiceover.md`: TTS backends, setup, script writing, cloning rules.
 - `references/remotion-motion.md`: when and how to add animated titles or motion graphics.
 
 ## Typical recipes in one line

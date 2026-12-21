@@ -349,9 +349,51 @@ def build(edl: dict[str, Any], output: str, text_dir: str | None = None) -> tupl
             ).replace(":scale=", ":scale=")
         )
         video_label = out
+    voiceovers = edl.get("voiceovers", [])
+    if not isinstance(voiceovers, list):
+        raise ValueError("voiceovers must be an array")
+    for i, item in enumerate(voiceovers):
+        if not isinstance(item, dict) or not item.get("path") or not Path(item["path"]).is_file():
+            raise ValueError("voiceovers[{}].path must reference an existing file".format(i))
+        start = _number(item.get("start", 0), "voiceovers[{}].start".format(i))
+        volume = _number(item.get("volume", 1), "voiceovers[{}].volume".format(i))
+        fade_in = _number(item.get("fade_in", 0), "voiceovers[{}].fade_in".format(i))
+        fade_out = _number(item.get("fade_out", 0), "voiceovers[{}].fade_out".format(i))
+        if start < 0 or volume < 0 or fade_in < 0 or fade_out < 0:
+            raise ValueError("voiceovers[{}] timing and volume must be non-negative".format(i))
     filters.append("{}fps={:.8g},format=yuv420p[vout]".format(video_label, fps))
 
     audio_label = current_a
+    program_volume = _number(edl.get("audio", {}).get("program_volume", 1), "audio.program_volume")
+    if program_volume < 0:
+        raise ValueError("audio.program_volume must be >= 0 (0 mutes the original audio)")
+    if program_volume != 1:
+        filters.append("{}volume={:.8g}[progvol]".format(audio_label, program_volume))
+        audio_label = "[progvol]"
+    voice_labels = []
+    for i, item in enumerate(voiceovers):
+        voice_i = add_media("voiceover{}".format(i), item["path"])
+        start = float(item.get("start", 0))
+        fade_in, fade_out = float(item.get("fade_in", 0)), float(item.get("fade_out", 0))
+        duration = float(probe(item["path"]).get("format", {}).get("duration", 0))
+        chain = "aresample=48000,aformat=sample_rates=48000:channel_layouts=stereo,volume={:.8g}".format(
+            float(item.get("volume", 1))
+        )
+        if fade_in:
+            chain += ",afade=t=in:st=0:d={:.8g}".format(fade_in)
+        if fade_out:
+            chain += ",afade=t=out:st={:.8g}:d={:.8g}".format(max(0, duration - fade_out), fade_out)
+        filters.append(
+            "[{}:a]{},adelay={}:all=1[vo{}]".format(voice_i, chain, int(start * 1000), i)
+        )
+        voice_labels.append("[vo{}]".format(i))
+    if voice_labels:
+        filters.append(
+            "{}{}amix=inputs={}:duration=first:dropout_transition=0:normalize=0[program]".format(
+                audio_label, "".join(voice_labels), len(voice_labels) + 1
+            )
+        )
+        audio_label = "[program]"
     music = edl.get("music")
     if music:
         path = music.get("path")
@@ -381,7 +423,7 @@ def build(edl: dict[str, Any], output: str, text_dir: str | None = None) -> tupl
             music_label = "[ducked]"
             audio_label = "[voice]"
         filters.append(
-            "{}{}amix=inputs=2:duration=first:dropout_transition=0[mixed]".format(
+            "{}{}amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mixed]".format(
                 audio_label, music_label
             )
         )
