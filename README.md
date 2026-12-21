@@ -4,6 +4,13 @@ A Claude Code skill that edits any video from a plain-language request, in Turki
 Send Claude a video and say what you want ("sessizlikleri at, dikey yap, altyazı ekle"); it
 plans the edit, renders it with ffmpeg, checks the result frame by frame and hands back the file.
 
+<p align="center">
+  <img src="docs/demo.gif" alt="Before: 16:9 clip with a silent gap. After: 9:16 vertical clip, silence removed, word-by-word Turkish captions" width="800">
+</p>
+
+<p align="center"><sub>One request, three edits: silence removed, reframed to 9:16, captions burned in.
+Made with this skill's own scripts: <code>bash docs/make_demo.sh</code></sub></p>
+
 ## Türkçe
 
 ### Ne yapar?
