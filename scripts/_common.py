@@ -1,11 +1,12 @@
 """Shared subprocess and media helpers for zapzup-edit scripts."""
+
 from __future__ import annotations
 
 import json
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any, List, Optional, Sequence
+from typing import Any, List, Sequence
 
 
 def require_tools() -> None:
@@ -27,7 +28,9 @@ def probe(path: str) -> dict[str, Any]:
     require_tools()
     result = subprocess.run(
         ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", path],
-        check=True, capture_output=True, text=True,
+        check=True,
+        capture_output=True,
+        text=True,
     )
     return json.loads(result.stdout)
 
@@ -46,7 +49,14 @@ def safe_output(source: str, output: str) -> None:
 
 def filter_path(path: str) -> str:
     """Escape a filesystem path for FFmpeg filter arguments."""
-    return path.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'").replace(",", "\\,").replace("[", "\\[").replace("]", "\\]")
+    return (
+        path.replace("\\", "\\\\")
+        .replace(":", "\\:")
+        .replace("'", "\\'")
+        .replace(",", "\\,")
+        .replace("[", "\\[")
+        .replace("]", "\\]")
+    )
 
 
 def atempo_chain(speed: float) -> str:

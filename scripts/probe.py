@@ -1,37 +1,102 @@
 #!/usr/bin/env python3
-"""Print compact technical metadata for a media file."""
+"""Report compact media metadata as JSON or a readable summary."""
+
 import argparse
 import json
-from fractions import Fraction
 import sys
+from fractions import Fraction
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import probe
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, epilog="Example: probe.py clip.mp4 --human")
-    parser.add_argument("input", help="video or audio file")
+    """Parse arguments, probe the input, and print the selected report."""
+    parser = argparse.ArgumentParser(
+        description=__doc__, epilog="Example: probe.py clip.mp4 --human"
+    )
+    parser.add_argument("input", help="media file to inspect")
     parser.add_argument("--human", action="store_true", help="print a readable summary")
     args = parser.parse_args()
     try:
-        data = probe(args.input)
-        video = next((s for s in data["streams"] if s.get("codec_type") == "video"), {})
-        audio = next((s for s in data["streams"] if s.get("codec_type") == "audio"), {})
-        fps = video.get("avg_frame_rate", "0/1")
+        raw = probe(args.input)
+        streams = raw.get("streams", [])
+        video = next((s for s in streams if s.get("codec_type") == "video"), None)
+        audio_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+        rotation = int((video or {}).get("tags", {}).get("rotate", 0))
+        for item in (video or {}).get("side_data_list", []):
+            if "rotation" in item:
+                rotation = int(item["rotation"])
+        w, h = (video or {}).get("width"), (video or {}).get("height")
+        dw, dh = (h, w) if abs(rotation) % 180 == 90 and w and h else (w, h)
         try:
-            fps = round(float(Fraction(fps)), 3)
+            fps = round(float(Fraction((video or {}).get("avg_frame_rate", "0/1"))), 3)
         except (ValueError, ZeroDivisionError):
-            fps = 0
-        rotation = int(video.get("tags", {}).get("rotate", 0))
-        result = {"duration": float(data.get("format", {}).get("duration", 0)),
-                  "size_bytes": int(data.get("format", {}).get("size", 0)), "fps": fps,
-                  "video_codec": video.get("codec_name"), "width": video.get("width"),
-                  "height": video.get("height"), "bitrate": int(data.get("format", {}).get("bit_rate", 0)),
-                  "audio_codec": audio.get("codec_name"), "audio_channels": audio.get("channels"),
-                  "audio_sample_rate": int(audio.get("sample_rate", 0) or 0), "rotation": rotation}
-        print(("Duration {duration:.2f}s | {width}x{height} @ {fps} fps | video {video_codec} | audio {audio_codec} {audio_channels}ch".format(**{k: result.get(k) or "-" for k in ("duration", "width", "height", "fps", "video_codec", "audio_codec", "audio_channels")})) if args.human else json.dumps(result, indent=2))
+            fps = 0.0
+        duration = float(raw.get("format", {}).get("duration", 0) or 0)
+        result = {
+            "path": str(Path(args.input).resolve()),
+            "duration": duration,
+            "size_bytes": int(raw.get("format", {}).get("size", 0) or 0),
+            "bitrate": int(raw.get("format", {}).get("bit_rate", 0) or 0),
+            "container": raw.get("format", {}).get("format_name"),
+            "video": (
+                None
+                if not video
+                else {
+                    "codec": video.get("codec_name"),
+                    "width": w,
+                    "height": h,
+                    "display_width": dw,
+                    "display_height": dh,
+                    "fps": fps,
+                    "pix_fmt": video.get("pix_fmt"),
+                    "frames": int(video.get("nb_frames", 0) or 0),
+                }
+            ),
+            "audio": (
+                None
+                if not audio_stream
+                else {
+                    "codec": audio_stream.get("codec_name"),
+                    "channels": audio_stream.get("channels"),
+                    "sample_rate": int(audio_stream.get("sample_rate", 0) or 0),
+                    "bitrate": int(audio_stream.get("bit_rate", 0) or 0),
+                }
+            ),
+            "rotation": rotation,
+            "has_audio": audio_stream is not None,
+        }
+        if args.human:
+            print("{path}\n{duration:.2f}s | {size_bytes} bytes | {container}\n".format(**result))
+            print(
+                "Video: {}".format(
+                    "none"
+                    if not video
+                    else "{} {}x{} (display {}x{}) @ {} fps".format(
+                        video.get("codec_name"), w, h, dw, dh, fps
+                    )
+                )
+            )
+            print(
+                "Audio: {}".format(
+                    "none"
+                    if not audio_stream
+                    else "{} {}ch {}Hz".format(
+                        audio_stream.get("codec_name"),
+                        audio_stream.get("channels"),
+                        audio_stream.get("sample_rate"),
+                    )
+                )
+            )
+        else:
+            print(json.dumps(result, separators=(",", ":")))
         return 0
     except Exception as exc:
-        print("probe: {}".format(exc), file=sys.stderr); return 1
+        print("probe: {}".format(exc), file=sys.stderr)
+        return 1
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

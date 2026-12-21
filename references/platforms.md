@@ -1,14 +1,42 @@
-# Platform framing and delivery
+# Platform delivery guide
 
-Platform requirements change. Treat these as practical defaults and verify current upload limits when the user requests a strict specification.
+Upload specifications can change by account, region, and app version. Treat these as
+sensible export targets, then check the current upload UI for strict delivery work.
+All bitrate values are video bitrate targets; use AAC audio at 128–192 kbit/s.
 
-| Destination | Common canvas | Notes |
-| --- | --- | --- |
-| TikTok | 1080×1920, 9:16 | Keep title/captions clear of top navigation and bottom/right controls. |
-| Instagram Reels | 1080×1920, 9:16 | Keep essential text in central safe area; preview profile/feed crop too. |
-| YouTube Shorts | 1080×1920, 9:16 | Mobile controls cover edges; use concise centered captions. |
-| YouTube landscape | 1920×1080, 16:9 | Preserve safe margins for title cards and lower thirds. |
-| Square feed | 1080×1080, 1:1 | Use when requested; verify crop in feed preview. |
-| Portrait feed | 1080×1350, 4:5 | Useful for feed placements where full vertical is not requested. |
+| Destination | Resolution / aspect | Typical maximum length | FPS | Video bitrate | Codec / container | File size and caption safe area |
+| --- | --- | --- | --- | --- | --- | --- |
+| TikTok | 1080×1920, 9:16 | 10 min upload; some accounts allow longer | 30 or 60 | 4–8 Mbit/s | H.264, MP4 | Keep text 120 px from left/right, 250 px from top, 420 px from bottom |
+| Instagram Reels | 1080×1920, 9:16 | 3 min | 30 | 4–8 Mbit/s | H.264, MP4 | Keep text 120 px from sides, 250 px top, 420 px bottom |
+| YouTube Shorts | 1080×1920, 9:16 | 3 min | 30 or 60 | 8–12 Mbit/s | H.264, MP4 | Keep text 100 px from sides, 180 px top, 300 px bottom |
+| YouTube | 1920×1080, 16:9 | 12 hours | 24, 25, 30, 50, or 60 | 8 Mbit/s at 30 fps; 12 at 60 | H.264, MP4 | Keep titles and lower thirds 5% inside each edge |
+| X | 1280×720, 16:9 (also vertical) | 2 min 20 sec | 30 | 5–8 Mbit/s | H.264, MP4 | Keep captions 5% inside each edge; preview mobile crop |
+| LinkedIn | 1920×1080 or 1080×1920 | 10 min | 30 | 5–8 Mbit/s | H.264, MP4 | Keep captions 120 px from sides and 180 px from top/bottom |
 
-Encode H.264, AAC, `yuv420p`, source-matched frame rate where possible. 30 fps is a practical social default only when conversion is needed. Avoid upscaling small inputs unnecessarily. For vertical output, center-crop only if the subject remains visible; otherwise use a blurred background or ask about reframing. Keep important visual content roughly within the central 80% and captions away from the bottom controls. Always inspect a contact sheet and phone-sized preview. Use CRF 18–23 as a quality/size range; default CRF 20.
+Safe zones are conservative composition guides for a 1080×1920 canvas. Interface
+controls vary, so keep critical words, faces, and logos in the central 840×1250 area.
+Preview both the full-screen player and any profile-grid crop before delivery.
+
+## Export presets
+
+TikTok / Reels / Shorts vertical:
+
+```sh
+ffmpeg -i input.mp4 -vf "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1" -r 30 -c:v libx264 -crf 20 -preset medium -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart output.mp4
+```
+
+YouTube landscape:
+
+```sh
+ffmpeg -i input.mp4 -vf "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1" -r 30 -c:v libx264 -crf 20 -preset medium -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart output.mp4
+```
+
+X and LinkedIn landscape:
+
+```sh
+ffmpeg -i input.mp4 -vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1" -c:v libx264 -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart output.mp4
+```
+
+Use `-r` only when a frame-rate conversion is intended. Avoid needlessly upscaling
+small sources. For a strict size cap, calculate an average bitrate from target bytes,
+duration, and audio bitrate, then leave 5–10% container overhead.
